@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Intentionally empty, same pattern as DeltaPack: GENERATE_INFOPLIST_FILE=YES
+	makes Xcode generate the real Info.plist from build settings
+	(PRODUCT_BUNDLE_IDENTIFIER, IPHONEOS_DEPLOYMENT_TARGET,
+	INFOPLIST_KEY_CFBundleDisplayName, scene manifest, launch screen).
+	Those values live in WatchBridgeIOS.xcodeproj/project.pbxproj — audit there.
+-->
+<plist version="1.0">
+<dict/>
+</plist>

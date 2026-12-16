@@ -1,0 +1,19 @@
+[package]
+name = "wbcore"
+version = "0.1.0"
+edition = "2021"
+description = "WatchBridge route-A on-device core (scaffold: FFI surface only, logic not implemented yet)"
+
+[lib]
+name = "wbcore"
+# Static library linked into the iOS app as libwbcore.a.
+crate-type = ["staticlib"]
+
+# Scaffold has zero dependencies on purpose: CI builds offline-fast and the
+# FFI surface can be audited without a dependency tree. Real dependencies
+# (vendored isideload etc.) arrive with the core implementation.
+[dependencies]
+
+[profile.release]
+# Keep symbols for on-device crash/log diagnosis during the experiment phase.
+debug = false

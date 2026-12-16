@@ -1,0 +1,2 @@
+# libwbcore.a is copied here by CI (or a local cargo build) before xcodebuild.
+# The .a itself is gitignored; this file only keeps the directory in the repo.

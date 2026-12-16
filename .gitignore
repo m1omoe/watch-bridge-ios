@@ -1,0 +1,11 @@
+# Build products — libwbcore.a is built by CI from rust/wbcore, never committed.
+Libs/*.a
+rust/wbcore/target/
+build/
+DerivedData/
+*.ipa
+Payload/
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
