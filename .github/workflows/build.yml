@@ -1,0 +1,121 @@
+# WatchBridgeIOS — build unsigned IPA on GitHub Actions (no local Mac).
+#
+# Paste this file into the new repo at exactly:
+#   .github/workflows/build.yml
+# (A file at .github/build.yml silently triggers nothing.)
+#
+# Assumed repo layout: repo root = contents of watchbridge-eval/app/
+#   WatchBridgeIOS.xcodeproj/
+#   WatchBridgeIOS/          (Swift sources)
+#   rust/wbcore/             (Rust core crate)
+#   Libs/                    (libwbcore.a lands here during CI; not committed)
+#
+# Pipeline: cargo build (aarch64-apple-ios) -> copy libwbcore.a to Libs/
+#           -> xcodebuild CODE_SIGNING_ALLOWED=NO -> zip Payload/ as IPA
+#           -> upload-artifact. Sign/install afterwards with SideStore or
+#           the user's certificate; this IPA is unsigned on purpose.
+#
+# NOTE: the Rust core is still a scaffold stub (every wb_* call returns
+# WB_NOT_IMPLEMENTED / WB_INVALID_ARG). This workflow only proves the
+# Rust + SwiftUI build/link chain and produces an installable test shell.
+#
+# Trigger note: pushes that only touch this workflow file do NOT start a
+# build (paths filter below), so pasting this file into the empty repo
+# stays quiet; the first build starts when the app sources are pushed.
+# Use "Run workflow" (workflow_dispatch) for manual rebuilds.
+
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'WatchBridgeIOS/**'
+      - 'WatchBridgeIOS.xcodeproj/**'
+      - 'rust/**'
+      - 'Libs/**'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install Rust (aarch64-apple-ios)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Build wbcore static library
+        run: |
+          rustc --version
+          cargo build --release --target aarch64-apple-ios --manifest-path rust/wbcore/Cargo.toml
+
+      - name: Stage libwbcore.a where the Xcode project expects it
+        run: |
+          mkdir -p Libs
+          cp rust/wbcore/target/aarch64-apple-ios/release/libwbcore.a Libs/libwbcore.a
+          ls -l Libs/libwbcore.a
+          lipo -info Libs/libwbcore.a
+
+      - name: Verify FFI symbols exported by libwbcore.a
+        run: |
+          nm Libs/libwbcore.a > /tmp/wbcore-symbols.txt
+          for sym in wb_version wb_login wb_submit_2fa wb_set_pairing_file \
+                     wb_register_watch wb_sign wb_install_host; do
+            if grep -q " T _${sym}\$" /tmp/wbcore-symbols.txt; then
+              echo "OK  _${sym}"
+            else
+              echo "MISSING  _${sym}"
+              exit 1
+            fi
+          done
+
+      - name: Build app (unsigned)
+        run: |
+          xcodebuild \
+            -project WatchBridgeIOS.xcodeproj \
+            -scheme WatchBridgeIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/WatchBridgeIOS.app"
+          test -d "$APP_PATH"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist"
+          rm -rf Payload WatchBridgeIOS-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry WatchBridgeIOS-unsigned.ipa Payload
+          ls -l WatchBridgeIOS-unsigned.ipa
+          unzip -l WatchBridgeIOS-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WatchBridgeIOS-unsigned
+          path: WatchBridgeIOS-unsigned.ipa
+          if-no-files-found: error
