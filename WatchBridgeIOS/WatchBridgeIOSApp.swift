@@ -1,4 +1,4 @@
-// WatchBridgeIOS scaffold — route A validation build, retry on macos-15.
+// WatchBridgeIOS scaffold — route A validation build, retry queue.
 import SwiftUI
 
 @main
