@@ -75,13 +75,16 @@ jobs:
 
       - name: Verify FFI symbols exported by libwbcore.a
         run: |
-          nm Libs/libwbcore.a > /tmp/wbcore-symbols.txt
+          nm -gU Libs/libwbcore.a > /tmp/wbcore-symbols.txt || nm Libs/libwbcore.a > /tmp/wbcore-symbols.txt
+          echo "--- wb_ symbols ---"
+          grep "wb_" /tmp/wbcore-symbols.txt || true
+          echo "-------------------"
           for sym in wb_version wb_login wb_submit_2fa wb_set_pairing_file \
                      wb_register_watch wb_sign wb_install_host; do
-            if grep -q " T _${sym}\$" /tmp/wbcore-symbols.txt; then
-              echo "OK  _${sym}"
+            if grep -Eq " T _?${sym}$" /tmp/wbcore-symbols.txt; then
+              echo "OK  ${sym}"
             else
-              echo "MISSING  _${sym}"
+              echo "MISSING  ${sym}"
               exit 1
             fi
           done
