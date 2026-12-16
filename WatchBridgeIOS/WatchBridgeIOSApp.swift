@@ -1,3 +1,4 @@
+// WatchBridgeIOS scaffold — route A validation build.
 import SwiftUI
 
 @main
